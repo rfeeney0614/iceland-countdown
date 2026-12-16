@@ -40,7 +40,15 @@ ruby bin/rails test
 
 ## Sharing and deployment
 
-This repository is not automatically deployed. To share it, deploy the built frontend and Rails API behind the same origin, forwarding `/api` to Rails. Set `SQLITE_DATABASE` to a path on persistent storage, run migrations, and configure the normal Rails production secrets. The development Vite proxy does not run in production.
+### Railway
+
+The production Dockerfile builds the React frontend and serves it from Rails, so the page and `/api` share the same origin. Puma uses Railway's `PORT`, and the Docker entrypoint prepares the database at startup.
+
+1. Connect the GitHub repository to a new Railway service. Leave its root directory at the repository root and set `RAILWAY_DOCKERFILE_PATH=/server/Dockerfile`.
+2. Attach a [volume](https://docs.railway.com/volumes) at `/data`, and set `SQLITE_DATABASE=/data/production.sqlite3`. Railway volumes are mounted only at runtime, so database preparation belongs in the startup command, not a pre-deploy command.
+3. Set `SECRET_KEY_BASE` to a newly generated secret in Railway's service variables. For example, generate one with `ruby -rsecurerandom -e "puts SecureRandom.hex(64)"`; do not commit it.
+4. If the Rails process cannot write to the volume, Railway documents `RAILWAY_RUN_UID=0` as a workaround for non-root images; this runs the service as root. Deploy the staged changes and generate a public domain under **Settings > Networking**.
+5. Add a traveler, reload, and confirm the record remains after redeploying. Existing local registrations are not copied automatically; back up the volume separately.
 
 Names and cities are public to anyone with access to the page. Registrations are anonymous and currently have no accounts, editing, moderation, or rate limiting; add appropriate abuse protection before exposing the app publicly. City searches send the search text (but not the traveler's name) to [Open-Meteo's geocoding API](https://open-meteo.com/en/docs/geocoding-api), which requires an internet connection and is subject to its terms.
 
